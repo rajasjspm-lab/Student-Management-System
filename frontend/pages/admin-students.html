@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Students – EduManage Admin</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand"><h2>🎓 EduManage</h2><small>Admin Panel</small></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Main</div>
+      <a class="nav-link" href="admin-dashboard.html"><span class="icon">📊</span> Dashboard</a>
+      <a class="nav-link active" href="admin-students.html"><span class="icon">👥</span> Students</a>
+      <a class="nav-link" href="admin-marks.html"><span class="icon">📝</span> Marks</a>
+      <a class="nav-link" href="admin-attendance.html"><span class="icon">📅</span> Attendance</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar" id="admin-avatar">A</div>
+        <div class="user-info"><strong id="admin-name">Admin</strong><small>Administrator</small></div>
+      </div>
+      <button class="logout-btn" onclick="logout()">⬅ Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <h1>Student Records</h1>
+      <div class="topbar-actions">
+        <div class="search-bar">
+          <span>🔍</span>
+          <input type="text" id="search-input" placeholder="Search name, roll, email..." oninput="filterStudents()"/>
+        </div>
+        <select class="form-control" id="filter-dept" onchange="loadStudents()" style="width:auto;">
+          <option value="">All Departments</option>
+          <option>Computer Science</option><option>Electrical</option><option>Mechanical</option>
+          <option>Civil</option><option>Electronics</option><option>Mathematics</option>
+        </select>
+        <button class="btn btn-primary" onclick="openAddModal()">+ Add Student</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Roll No.</th><th>Name</th><th>Email</th><th>Department</th>
+              <th>Year</th><th>Status</th><th>GPA</th><th>Attendance</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="students-body">
+            <tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--text-muted);">Loading students...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ADD / EDIT STUDENT MODAL -->
+<div class="modal-overlay" id="student-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Add New Student</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+
+    <div id="modal-step1">
+      <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:1rem;">Step 1: Create User Account</p>
+      <div class="form-row">
+        <div class="form-group"><label>Full Name *</label><input type="text" id="user-name" class="form-control" placeholder="Jane Doe"/></div>
+        <div class="form-group"><label>Email *</label><input type="email" id="user-email" class="form-control" placeholder="jane@school.edu"/></div>
+      </div>
+      <div class="form-group"><label>Password *</label><input type="password" id="user-password" class="form-control" placeholder="Min. 6 chars"/></div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group"><label>Roll Number *</label><input type="text" id="s-roll" class="form-control" placeholder="CS2024001"/></div>
+      <div class="form-group">
+        <label>Department *</label>
+        <select id="s-dept" class="form-control">
+          <option value="">Select...</option>
+          <option>Computer Science</option><option>Electrical</option><option>Mechanical</option>
+          <option>Civil</option><option>Electronics</option><option>Mathematics</option><option>Physics</option><option>Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Year</label><select id="s-year" class="form-control"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+      <div class="form-group"><label>Semester</label><select id="s-sem" class="form-control"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Gender</label><select id="s-gender" class="form-control"><option value="">Select</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
+      <div class="form-group"><label>Date of Birth</label><input type="date" id="s-dob" class="form-control"/></div>
+    </div>
+    <div class="form-group"><label>Phone</label><input type="tel" id="s-phone" class="form-control" placeholder="+91 9876543210"/></div>
+    <div class="form-group"><label>Address</label><textarea id="s-address" class="form-control" rows="2" placeholder="Full address"></textarea></div>
+    <div id="edit-status-row" class="form-group" style="display:none;">
+      <label>Status</label>
+      <select id="s-status" class="form-control">
+        <option value="active">Active</option><option value="inactive">Inactive</option>
+        <option value="graduated">Graduated</option><option value="suspended">Suspended</option>
+      </select>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="modal-save-btn" onclick="saveStudent()">Save Student</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM MODAL -->
+<div class="modal-overlay" id="delete-modal">
+  <div class="modal" style="max-width:380px;text-align:center;">
+    <div style="font-size:3rem;margin-bottom:.5rem;">⚠️</div>
+    <h3>Delete Student?</h3>
+    <p style="color:var(--text-muted);font-size:.875rem;margin:.75rem 0 1.5rem;">This will permanently delete the student and their user account. This action cannot be undone.</p>
+    <div style="display:flex;gap:.75rem;justify-content:center;">
+      <button class="btn btn-outline" onclick="closeDeleteModal()">Cancel</button>
+      <button class="btn btn-danger" id="confirm-delete-btn">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+if (!requireAuth('admin')) {}
+
+const user = getUser();
+document.getElementById('admin-name').textContent = user.name;
+document.getElementById('admin-avatar').textContent = user.name[0];
+function logout() { clearSession(); window.location.href = '../index.html'; }
+
+let allStudents = [];
+let editingId = null;
+
+async function loadStudents() {
+  const dept = document.getElementById('filter-dept').value;
+  try {
+    const res = await GET('/students' + (dept ? `?department=${encodeURIComponent(dept)}` : ''));
+    allStudents = res.data;
+    renderTable(allStudents);
+  } catch(e) { showToast(e.message, 'danger'); }
+}
+
+function filterStudents() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const filtered = allStudents.filter(s =>
+    s.rollNumber.toLowerCase().includes(q) ||
+    (s.user?.name || '').toLowerCase().includes(q) ||
+    (s.user?.email || '').toLowerCase().includes(q)
+  );
+  renderTable(filtered);
+}
+
+function renderTable(students) {
+  const tbody = document.getElementById('students-body');
+  if (!students.length) {
+    tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="icon">👥</div><p>No students found.</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = students.map(s => `
+    <tr>
+      <td><strong>${s.rollNumber}</strong></td>
+      <td>${s.user?.name || '—'}</td>
+      <td style="color:var(--text-muted);font-size:.82rem;">${s.user?.email || '—'}</td>
+      <td>${s.department}</td>
+      <td>${s.year ? 'Year ' + s.year : '—'}</td>
+      <td>${statusBadge(s.status)}</td>
+      <td>${s.gpa > 0 ? `<strong>${s.gpa}</strong>` : '—'}</td>
+      <td>${s.attendancePercentage > 0 ? attendanceBadge(s.attendancePercentage) : '—'}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="openEditModal('${s._id}')">✏️ Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="openDeleteModal('${s._id}')">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = 'Add New Student';
+  document.getElementById('modal-step1').style.display = 'block';
+  document.getElementById('edit-status-row').style.display = 'none';
+  document.getElementById('modal-save-btn').textContent = 'Create Student';
+  ['user-name','user-email','user-password','s-roll','s-phone','s-address'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  ['s-dept','s-year','s-sem','s-gender'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  document.getElementById('s-dob').value = '';
+  document.getElementById('student-modal').classList.add('open');
+}
+
+function openEditModal(id) {
+  editingId = id;
+  const s = allStudents.find(st => st._id === id);
+  if (!s) return;
+  document.getElementById('modal-title').textContent = 'Edit Student: ' + s.rollNumber;
+  document.getElementById('modal-step1').style.display = 'none';
+  document.getElementById('edit-status-row').style.display = 'block';
+  document.getElementById('modal-save-btn').textContent = 'Update Student';
+  document.getElementById('s-roll').value    = s.rollNumber;
+  document.getElementById('s-dept').value    = s.department;
+  document.getElementById('s-year').value    = s.year || '';
+  document.getElementById('s-sem').value     = s.semester || '';
+  document.getElementById('s-gender').value  = s.gender || '';
+  document.getElementById('s-phone').value   = s.phone || '';
+  document.getElementById('s-address').value = s.address || '';
+  document.getElementById('s-status').value  = s.status;
+  document.getElementById('s-dob').value     = s.dateOfBirth ? s.dateOfBirth.split('T')[0] : '';
+  document.getElementById('student-modal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('student-modal').classList.remove('open'); }
+
+async function saveStudent() {
+  const payload = {
+    rollNumber: document.getElementById('s-roll').value.trim(),
+    department: document.getElementById('s-dept').value,
+    year: document.getElementById('s-year').value || undefined,
+    semester: document.getElementById('s-sem').value || undefined,
+    gender: document.getElementById('s-gender').value || undefined,
+    phone: document.getElementById('s-phone').value.trim() || undefined,
+    address: document.getElementById('s-address').value.trim() || undefined,
+    dateOfBirth: document.getElementById('s-dob').value || undefined,
+  };
+
+  if (!payload.rollNumber || !payload.department) return showToast('Roll number and department are required', 'warning');
+
+  try {
+    if (editingId) {
+      payload.status = document.getElementById('s-status').value;
+      await PUT(`/students/${editingId}`, payload);
+      showToast('Student updated successfully!');
+    } else {
+      // Create user first, then student
+      const name     = document.getElementById('user-name').value.trim();
+      const email    = document.getElementById('user-email').value.trim();
+      const password = document.getElementById('user-password').value;
+      if (!name || !email || !password) return showToast('Please fill in all user fields', 'warning');
+      const userRes = await POST('/auth/register', { name, email, password, role: 'student' });
+      payload.userId = userRes.user.id;
+      await POST('/students', payload);
+      showToast('Student created successfully!');
+    }
+    closeModal();
+    loadStudents();
+  } catch(e) { showToast(e.message, 'danger'); }
+}
+
+let deleteTarget = null;
+function openDeleteModal(id) {
+  deleteTarget = id;
+  document.getElementById('delete-modal').classList.add('open');
+  document.getElementById('confirm-delete-btn').onclick = async () => {
+    try {
+      await DELETE(`/students/${deleteTarget}`);
+      showToast('Student deleted');
+      closeDeleteModal();
+      loadStudents();
+    } catch(e) { showToast(e.message, 'danger'); }
+  };
+}
+function closeDeleteModal() { document.getElementById('delete-modal').classList.remove('open'); }
+
+// Close modals on overlay click
+['student-modal','delete-modal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) { if(e.target === this) this.classList.remove('open'); });
+});
+
+loadStudents();
+</script>
+</body>
+</html>

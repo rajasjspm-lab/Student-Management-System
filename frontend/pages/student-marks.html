@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Marks – EduManage</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand"><h2>🎓 EduManage</h2><small>Student Portal</small></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">My Account</div>
+      <a class="nav-link" href="student-dashboard.html"><span class="icon">🏠</span> Dashboard</a>
+      <a class="nav-link" href="student-profile.html"><span class="icon">👤</span> My Profile</a>
+      <a class="nav-link active" href="student-marks.html"><span class="icon">📝</span> My Marks</a>
+      <a class="nav-link" href="student-attendance.html"><span class="icon">📅</span> My Attendance</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar" id="stu-avatar">S</div>
+        <div class="user-info"><strong id="stu-name">Student</strong><small>Student</small></div>
+      </div>
+      <button class="logout-btn" onclick="logout()">⬅ Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar"><h1>My Marks</h1></div>
+
+    <div class="stats-grid" style="margin-bottom:1.5rem;">
+      <div class="stat-card"><div class="stat-icon blue">🎯</div><div class="stat-body"><small>Average Score</small><strong id="avg-score">—</strong></div></div>
+      <div class="stat-card"><div class="stat-icon green">🏆</div><div class="stat-body"><small>Highest Score</small><strong id="hi-score">—</strong></div></div>
+      <div class="stat-card"><div class="stat-icon orange">📉</div><div class="stat-body"><small>Lowest Score</small><strong id="lo-score">—</strong></div></div>
+      <div class="stat-card"><div class="stat-icon red">📚</div><div class="stat-body"><small>Total Subjects</small><strong id="total-subjects">—</strong></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3>All Marks</h3>
+        <select class="form-control" id="filter-type" style="width:auto;" onchange="filterMarks()">
+          <option value="">All Exam Types</option>
+          <option value="final">Final</option>
+          <option value="midterm">Midterm</option>
+          <option value="quiz">Quiz</option>
+          <option value="assignment">Assignment</option>
+        </select>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead><tr><th>Subject</th><th>Exam Type</th><th>Score</th><th>Grade</th><th>Date</th></tr></thead>
+          <tbody id="marks-body">
+            <tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted);">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Subject performance chart (CSS bars) -->
+    <div class="card" style="margin-top:1rem;" id="chart-card">
+      <div class="card-header"><h3>Score Overview by Subject</h3></div>
+      <div id="score-chart"></div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+if (!requireAuth('student')) {}
+const user = getUser();
+document.getElementById('stu-name').textContent = user.name;
+document.getElementById('stu-avatar').textContent = user.name[0];
+function logout() { clearSession(); window.location.href = '../index.html'; }
+
+let allMarks = [];
+
+async function loadMarks() {
+  try {
+    const res = await GET('/students/me');
+    allMarks = res.data.marks || [];
+    updateStats();
+    renderMarks(allMarks);
+    renderChart(allMarks);
+  } catch(e) { showToast(e.message, 'danger'); }
+}
+
+function updateStats() {
+  if (!allMarks.length) return;
+  const scores = allMarks.map(m => m.score);
+  document.getElementById('avg-score').textContent = (scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1);
+  document.getElementById('hi-score').textContent  = Math.max(...scores);
+  document.getElementById('lo-score').textContent  = Math.min(...scores);
+  document.getElementById('total-subjects').textContent = new Set(allMarks.map(m=>m.subject)).size;
+}
+
+function filterMarks() {
+  const type = document.getElementById('filter-type').value;
+  const filtered = type ? allMarks.filter(m => m.examType === type) : allMarks;
+  renderMarks(filtered);
+}
+
+function renderMarks(marks) {
+  const tbody = document.getElementById('marks-body');
+  if (!marks.length) {
+    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="icon">📝</div><p>No marks yet.</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = marks.map(m => `
+    <tr>
+      <td><strong>${m.subject}</strong></td>
+      <td><span class="badge badge-secondary">${m.examType}</span></td>
+      <td><strong>${m.score}</strong> / 100</td>
+      <td>${gradeBadge(m.score)}</td>
+      <td style="color:var(--text-muted);font-size:.82rem;">${m.date ? new Date(m.date).toLocaleDateString() : '—'}</td>
+    </tr>`).join('');
+}
+
+function renderChart(marks) {
+  const chart = document.getElementById('score-chart');
+  if (!marks.length) { chart.innerHTML = '<div class="empty-state"><p>No data to chart.</p></div>'; return; }
+
+  // Group by subject, take latest score per subject
+  const bySubject = {};
+  marks.forEach(m => { bySubject[m.subject] = m.score; });
+
+  chart.innerHTML = Object.entries(bySubject).map(([subject, score]) => {
+    const barClass = score >= 75 ? 'green' : score >= 50 ? 'yellow' : 'red';
+    return `
+      <div style="margin-bottom:1rem;">
+        <div style="display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:.3rem;">
+          <span><strong>${subject}</strong></span>${gradeBadge(score)}
+        </div>
+        <div class="progress"><div class="progress-bar ${barClass}" style="width:${score}%"></div></div>
+      </div>`;
+  }).join('');
+}
+
+loadMarks();
+</script>
+</body>
+</html>

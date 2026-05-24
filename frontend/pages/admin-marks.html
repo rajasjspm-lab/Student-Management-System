@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Marks – EduManage Admin</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand"><h2>🎓 EduManage</h2><small>Admin Panel</small></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Main</div>
+      <a class="nav-link" href="admin-dashboard.html"><span class="icon">📊</span> Dashboard</a>
+      <a class="nav-link" href="admin-students.html"><span class="icon">👥</span> Students</a>
+      <a class="nav-link active" href="admin-marks.html"><span class="icon">📝</span> Marks</a>
+      <a class="nav-link" href="admin-attendance.html"><span class="icon">📅</span> Attendance</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar" id="admin-avatar">A</div>
+        <div class="user-info"><strong id="admin-name">Admin</strong><small>Administrator</small></div>
+      </div>
+      <button class="logout-btn" onclick="logout()">⬅ Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <h1>Marks Management</h1>
+      <div class="topbar-actions">
+        <select class="form-control" id="student-select" style="width:auto;" onchange="loadStudentMarks()">
+          <option value="">— Select Student —</option>
+        </select>
+        <button class="btn btn-primary" onclick="openAddMark()" id="add-mark-btn" disabled>+ Add Mark</button>
+      </div>
+    </div>
+
+    <!-- Student info strip -->
+    <div id="student-strip" class="card" style="display:none;margin-bottom:1rem;padding:1rem 1.5rem;">
+      <div style="display:flex;align-items:center;gap:2rem;flex-wrap:wrap;">
+        <div><small style="color:var(--text-muted);">Student</small><strong id="strip-name" style="display:block;"></strong></div>
+        <div><small style="color:var(--text-muted);">Roll No.</small><strong id="strip-roll" style="display:block;"></strong></div>
+        <div><small style="color:var(--text-muted);">Department</small><strong id="strip-dept" style="display:block;"></strong></div>
+        <div><small style="color:var(--text-muted);">Average Score</small><strong id="strip-gpa" style="display:block;"></strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3>Mark Records</h3><span id="marks-count" style="font-size:.8rem;color:var(--text-muted);"></span></div>
+      <div class="table-responsive">
+        <table>
+          <thead><tr><th>Subject</th><th>Exam Type</th><th>Score / Grade</th><th>Date</th><th>Actions</th></tr></thead>
+          <tbody id="marks-body">
+            <tr><td colspan="5"><div class="empty-state"><div class="icon">📝</div><p>Select a student to view marks.</p></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MARK MODAL -->
+<div class="modal-overlay" id="mark-modal">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header">
+      <h3 id="mark-modal-title">Add Mark</h3>
+      <button class="modal-close" onclick="closeMarkModal()">✕</button>
+    </div>
+    <div class="form-group"><label>Subject *</label><input type="text" id="m-subject" class="form-control" placeholder="e.g. Mathematics"/></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Score (0–100) *</label>
+        <input type="number" id="m-score" class="form-control" min="0" max="100" placeholder="85"/>
+      </div>
+      <div class="form-group">
+        <label>Exam Type</label>
+        <select id="m-type" class="form-control">
+          <option value="final">Final</option>
+          <option value="midterm">Midterm</option>
+          <option value="quiz">Quiz</option>
+          <option value="assignment">Assignment</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label>Date</label><input type="date" id="m-date" class="form-control"/></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeMarkModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveMark()">Save Mark</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+if (!requireAuth('admin')) {}
+const user = getUser();
+document.getElementById('admin-name').textContent = user.name;
+document.getElementById('admin-avatar').textContent = user.name[0];
+function logout() { clearSession(); window.location.href = '../index.html'; }
+
+let currentStudent = null;
+let editMarkId = null;
+
+async function loadStudentList() {
+  try {
+    const res = await GET('/students');
+    const sel = document.getElementById('student-select');
+    res.data.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s._id;
+      opt.textContent = `${s.rollNumber} – ${s.user?.name || 'Unknown'}`;
+      sel.appendChild(opt);
+    });
+  } catch(e) { showToast(e.message, 'danger'); }
+}
+
+async function loadStudentMarks() {
+  const id = document.getElementById('student-select').value;
+  document.getElementById('add-mark-btn').disabled = !id;
+  if (!id) { document.getElementById('student-strip').style.display = 'none'; return; }
+
+  try {
+    const res = await GET(`/students/${id}`);
+    currentStudent = res.data;
+    document.getElementById('student-strip').style.display = 'block';
+    document.getElementById('strip-name').textContent = currentStudent.user?.name || '—';
+    document.getElementById('strip-roll').textContent = currentStudent.rollNumber;
+    document.getElementById('strip-dept').textContent = currentStudent.department;
+    document.getElementById('strip-gpa').textContent = currentStudent.gpa > 0 ? currentStudent.gpa + ' / 100' : '—';
+    renderMarks(currentStudent.marks);
+  } catch(e) { showToast(e.message, 'danger'); }
+}
+
+function renderMarks(marks) {
+  document.getElementById('marks-count').textContent = `${marks.length} records`;
+  const tbody = document.getElementById('marks-body');
+  if (!marks.length) {
+    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="icon">📝</div><p>No marks recorded yet.</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = marks.map(m => `
+    <tr>
+      <td><strong>${m.subject}</strong></td>
+      <td><span class="badge badge-secondary">${m.examType}</span></td>
+      <td>${gradeBadge(m.score)}</td>
+      <td style="color:var(--text-muted);font-size:.82rem;">${m.date ? new Date(m.date).toLocaleDateString() : '—'}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="openEditMark('${m._id}','${m.subject}',${m.score},'${m.examType}','${m.date||''}')">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMark('${m._id}')">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+function openAddMark() {
+  editMarkId = null;
+  document.getElementById('mark-modal-title').textContent = 'Add Mark';
+  document.getElementById('m-subject').value = '';
+  document.getElementById('m-score').value = '';
+  document.getElementById('m-type').value = 'final';
+  document.getElementById('m-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('mark-modal').classList.add('open');
+}
+
+function openEditMark(id, subject, score, type, date) {
+  editMarkId = id;
+  document.getElementById('mark-modal-title').textContent = 'Edit Mark';
+  document.getElementById('m-subject').value = subject;
+  document.getElementById('m-score').value   = score;
+  document.getElementById('m-type').value    = type;
+  document.getElementById('m-date').value    = date ? date.split('T')[0] : '';
+  document.getElementById('mark-modal').classList.add('open');
+}
+
+function closeMarkModal() { document.getElementById('mark-modal').classList.remove('open'); }
+
+async function saveMark() {
+  const payload = {
+    subject: document.getElementById('m-subject').value.trim(),
+    score:   parseFloat(document.getElementById('m-score').value),
+    examType: document.getElementById('m-type').value,
+    date:    document.getElementById('m-date').value,
+  };
+  if (!payload.subject || isNaN(payload.score)) return showToast('Subject and valid score required', 'warning');
+  if (payload.score < 0 || payload.score > 100) return showToast('Score must be 0–100', 'warning');
+
+  try {
+    const id = document.getElementById('student-select').value;
+    if (editMarkId) {
+      await PUT(`/students/${id}/marks/${editMarkId}`, payload);
+      showToast('Mark updated!');
+    } else {
+      await POST(`/students/${id}/marks`, payload);
+      showToast('Mark added!');
+    }
+    closeMarkModal();
+    loadStudentMarks();
+  } catch(e) { showToast(e.message, 'danger'); }
+}
+
+async function deleteMark(markId) {
+  if (!confirm('Delete this mark?')) return;
+  try {
+    const id = document.getElementById('student-select').value;
+    await DELETE(`/students/${id}/marks/${markId}`);
+    showToast('Mark deleted');
+    loadStudentMarks();
+  } catch(e) { showToast(e.message, 'danger'); }
+}
+
+document.getElementById('mark-modal').addEventListener('click', function(e) { if(e.target===this) closeMarkModal(); });
+
+loadStudentList();
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Attendance – EduManage</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand"><h2>🎓 EduManage</h2><small>Student Portal</small></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">My Account</div>
+      <a class="nav-link" href="student-dashboard.html"><span class="icon">🏠</span> Dashboard</a>
+      <a class="nav-link" href="student-profile.html"><span class="icon">👤</span> My Profile</a>
+      <a class="nav-link" href="student-marks.html"><span class="icon">📝</span> My Marks</a>
+      <a class="nav-link active" href="student-attendance.html"><span class="icon">📅</span> My Attendance</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar" id="stu-avatar">S</div>
+        <div class="user-info"><strong id="stu-name">Student</strong><small>Student</small></div>
+      </div>
+      <button class="logout-btn" onclick="logout()">⬅ Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar"><h1>My Attendance</h1></div>
+
+    <div class="card" style="margin-bottom:1rem;">
+      <div style="display:flex;align-items:center;gap:2rem;flex-wrap:wrap;margin-bottom:1rem;">
+        <div><small style="color:var(--text-muted);">Overall Attendance</small><strong id="overall-pct" style="display:block;font-size:2rem;font-family:'Syne',sans-serif;">—</strong></div>
+        <div style="flex:1;min-width:200px;">
+          <div class="progress" style="height:14px;"><div class="progress-bar" id="att-bar" style="width:0%"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:.75rem;color:var(--text-muted);margin-top:.3rem;"><span>0%</span><span style="color:var(--warning);">75% required</span><span>100%</span></div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;text-align:center;">
+        <div style="padding:1rem;background:#f0fdf4;border-radius:10px;"><strong id="cnt-present" style="font-size:1.5rem;color:var(--success);">0</strong><br><small>Present</small></div>
+        <div style="padding:1rem;background:#fef2f2;border-radius:10px;"><strong id="cnt-absent" style="font-size:1.5rem;color:var(--danger);">0</strong><br><small>Absent</small></div>
+        <div style="padding:1rem;background:#fffbeb;border-radius:10px;"><strong id="cnt-late" style="font-size:1.5rem;color:var(--warning);">0</strong><br><small>Late</small></div>
+        <div style="padding:1rem;background:var(--bg);border-radius:10px;"><strong id="cnt-total" style="font-size:1.5rem;">0</strong><br><small>Total</small></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3>Attendance Records</h3>
+        <select class="form-control" id="filter-status" style="width:auto;" onchange="filterAtt()">
+          <option value="">All Status</option>
+          <option value="present">Present</option>
+          <option value="absent">Absent</option>
+          <option value="late">Late</option>
+        </select>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead><tr><th>Date</th><th>Subject</th><th>Status</th><th>Remarks</th></tr></thead>
+          <tbody id="att-body">
+            <tr><td colspan="4" style="text-align:center;padding:2rem;color:var(--text-muted);">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+if (!requireAuth('student')) {}
+const user = getUser();
+document.getElementById('stu-name').textContent = user.name;
+document.getElementById('stu-avatar').textContent = user.name[0];
+function logout() { clearSession(); window.location.href = '../index.html'; }
+
+let allAtt = [];
+
+async function loadAttendance() {
+  try {
+    const res = await GET('/students/me');
+    allAtt = res.data.attendance || [];
+    const pct = parseFloat(res.data.attendancePercentage);
+
+    // Update summary
+    document.getElementById('overall-pct').innerHTML = attendanceBadge(pct);
+    const bar = document.getElementById('att-bar');
+    bar.style.width = pct + '%';
+    bar.className = 'progress-bar ' + (pct >= 75 ? 'green' : pct >= 60 ? 'yellow' : 'red');
+
+    document.getElementById('cnt-present').textContent = allAtt.filter(a=>a.status==='present').length;
+    document.getElementById('cnt-absent').textContent  = allAtt.filter(a=>a.status==='absent').length;
+    document.getElementById('cnt-late').textContent    = allAtt.filter(a=>a.status==='late').length;
+    document.getElementById('cnt-total').textContent   = allAtt.length;
+
+    renderAtt(allAtt);
+  } catch(e) { showToast(e.message, 'danger'); }
+}
+
+function filterAtt() {
+  const status = document.getElementById('filter-status').value;
+  renderAtt(status ? allAtt.filter(a=>a.status===status) : allAtt);
+}
+
+function renderAtt(att) {
+  const tbody = document.getElementById('att-body');
+  if (!att.length) {
+    tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="icon">📅</div><p>No records found.</p></div></td></tr>`;
+    return;
+  }
+  const map = { present:'badge-success', absent:'badge-danger', late:'badge-warning' };
+  tbody.innerHTML = [...att].reverse().map(a => `
+    <tr>
+      <td>${new Date(a.date).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</td>
+      <td><strong>${a.subject}</strong></td>
+      <td><span class="badge ${map[a.status]}">${a.status}</span></td>
+      <td style="color:var(--text-muted);font-size:.82rem;">${a.remarks || '—'}</td>
+    </tr>`).join('');
+}
+
+loadAttendance();
+</script>
+</body>
+</html>

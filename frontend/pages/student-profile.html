@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Profile – EduManage</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand"><h2>🎓 EduManage</h2><small>Student Portal</small></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">My Account</div>
+      <a class="nav-link" href="student-dashboard.html"><span class="icon">🏠</span> Dashboard</a>
+      <a class="nav-link active" href="student-profile.html"><span class="icon">👤</span> My Profile</a>
+      <a class="nav-link" href="student-marks.html"><span class="icon">📝</span> My Marks</a>
+      <a class="nav-link" href="student-attendance.html"><span class="icon">📅</span> My Attendance</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar" id="stu-avatar">S</div>
+        <div class="user-info"><strong id="stu-name">Student</strong><small>Student</small></div>
+      </div>
+      <button class="logout-btn" onclick="logout()">⬅ Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar"><h1>My Profile</h1></div>
+
+    <div class="card" id="profile-card">
+      <div class="profile-header">
+        <div class="profile-avatar" id="p-avatar">S</div>
+        <div class="profile-info">
+          <h2 id="p-name">—</h2>
+          <p id="p-email">—</p>
+          <div style="margin-top:.5rem;" id="p-status"></div>
+        </div>
+      </div>
+
+      <div class="card-header" style="margin-top:1.5rem;"><h3>Academic Information</h3></div>
+      <div class="info-grid" style="margin-bottom:1.5rem;">
+        <div class="info-item"><small>Roll Number</small><strong id="p-roll">—</strong></div>
+        <div class="info-item"><small>Department</small><strong id="p-dept">—</strong></div>
+        <div class="info-item"><small>Year</small><strong id="p-year">—</strong></div>
+        <div class="info-item"><small>Semester</small><strong id="p-sem">—</strong></div>
+        <div class="info-item"><small>Average Score (GPA)</small><strong id="p-gpa">—</strong></div>
+        <div class="info-item"><small>Attendance</small><strong id="p-att">—</strong></div>
+        <div class="info-item"><small>Enrollment Date</small><strong id="p-enroll">—</strong></div>
+      </div>
+
+      <div class="card-header"><h3>Personal Information</h3></div>
+      <div class="info-grid">
+        <div class="info-item"><small>Gender</small><strong id="p-gender">—</strong></div>
+        <div class="info-item"><small>Date of Birth</small><strong id="p-dob">—</strong></div>
+        <div class="info-item"><small>Phone</small><strong id="p-phone">—</strong></div>
+        <div class="info-item" style="grid-column:1/-1;"><small>Address</small><strong id="p-address">—</strong></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+if (!requireAuth('student')) {}
+const user = getUser();
+document.getElementById('stu-name').textContent = user.name;
+document.getElementById('stu-avatar').textContent = user.name[0];
+function logout() { clearSession(); window.location.href = '../index.html'; }
+
+async function loadProfile() {
+  try {
+    const res = await GET('/students/me');
+    const s = res.data;
+    document.getElementById('p-avatar').textContent = user.name[0].toUpperCase();
+    document.getElementById('p-name').textContent   = user.name;
+    document.getElementById('p-email').textContent  = user.email;
+    document.getElementById('p-status').innerHTML   = statusBadge(s.status);
+    document.getElementById('p-roll').textContent   = s.rollNumber;
+    document.getElementById('p-dept').textContent   = s.department;
+    document.getElementById('p-year').textContent   = s.year ? 'Year ' + s.year : '—';
+    document.getElementById('p-sem').textContent    = s.semester ? 'Semester ' + s.semester : '—';
+    document.getElementById('p-gpa').textContent    = s.gpa > 0 ? s.gpa + ' / 100' : 'N/A';
+    document.getElementById('p-att').innerHTML      = s.attendancePercentage > 0 ? attendanceBadge(s.attendancePercentage) : '—';
+    document.getElementById('p-enroll').textContent = s.enrollmentDate ? new Date(s.enrollmentDate).toLocaleDateString('en-IN',{year:'numeric',month:'long',day:'numeric'}) : '—';
+    document.getElementById('p-gender').textContent = s.gender ? s.gender.charAt(0).toUpperCase() + s.gender.slice(1) : '—';
+    document.getElementById('p-dob').textContent    = s.dateOfBirth ? new Date(s.dateOfBirth).toLocaleDateString('en-IN',{year:'numeric',month:'long',day:'numeric'}) : '—';
+    document.getElementById('p-phone').textContent  = s.phone || '—';
+    document.getElementById('p-address').textContent = s.address || '—';
+  } catch(e) {
+    showToast(e.message, 'danger');
+  }
+}
+
+loadProfile();
+</script>
+</body>
+</html>

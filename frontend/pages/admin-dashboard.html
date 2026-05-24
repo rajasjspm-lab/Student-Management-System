@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard – EduManage</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <h2>🎓 EduManage</h2>
+      <small>Admin Panel</small>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Main</div>
+      <a class="nav-link active" href="admin-dashboard.html"><span class="icon">📊</span> Dashboard</a>
+      <a class="nav-link" href="admin-students.html"><span class="icon">👥</span> Students</a>
+      <a class="nav-link" href="admin-marks.html"><span class="icon">📝</span> Marks</a>
+      <a class="nav-link" href="admin-attendance.html"><span class="icon">📅</span> Attendance</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar" id="admin-avatar">A</div>
+        <div class="user-info">
+          <strong id="admin-name">Admin</strong>
+          <small>Administrator</small>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="logout()">⬅ Logout</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main-content">
+    <div class="topbar">
+      <div>
+        <h1>Dashboard Overview</h1>
+        <p style="color:var(--text-muted);font-size:.875rem;" id="greeting">Welcome back!</p>
+      </div>
+      <div class="topbar-actions">
+        <a href="admin-students.html" class="btn btn-primary">+ Add Student</a>
+      </div>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card"><div class="stat-icon blue">👥</div><div class="stat-body"><small>Total Students</small><strong id="stat-total">—</strong></div></div>
+      <div class="stat-card"><div class="stat-icon green">✅</div><div class="stat-body"><small>Active</small><strong id="stat-active">—</strong></div></div>
+      <div class="stat-card"><div class="stat-icon orange">⚠️</div><div class="stat-body"><small>Inactive</small><strong id="stat-inactive">—</strong></div></div>
+      <div class="stat-card"><div class="stat-icon red">🏫</div><div class="stat-body"><small>Departments</small><strong id="stat-depts">—</strong></div></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+      <!-- Department Breakdown -->
+      <div class="card">
+        <div class="card-header"><h3>By Department</h3></div>
+        <div id="dept-list"><div class="empty-state"><p>Loading...</p></div></div>
+      </div>
+
+      <!-- Year Breakdown -->
+      <div class="card">
+        <div class="card-header"><h3>By Year</h3></div>
+        <div id="year-list"><div class="empty-state"><p>Loading...</p></div></div>
+      </div>
+    </div>
+
+    <!-- Recent Students -->
+    <div class="card" style="margin-top:1rem;">
+      <div class="card-header">
+        <h3>Recent Students</h3>
+        <a href="admin-students.html" class="btn btn-outline btn-sm">View All</a>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead><tr><th>Roll No.</th><th>Name</th><th>Department</th><th>Year</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="recent-students-body">
+            <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:2rem;">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  if (!requireAuth('admin')) {}
+
+  const user = getUser();
+  document.getElementById('admin-name').textContent = user.name;
+  document.getElementById('admin-avatar').textContent = user.name[0].toUpperCase();
+  document.getElementById('greeting').textContent = `Welcome back, ${user.name}! Here's today's overview.`;
+
+  function logout() { clearSession(); window.location.href = '../index.html'; }
+
+  async function loadDashboard() {
+    try {
+      const [statsRes, studentsRes] = await Promise.all([
+        GET('/students/stats/overview'),
+        GET('/students?limit=5')
+      ]);
+
+      const s = statsRes.data;
+      document.getElementById('stat-total').textContent = s.total;
+      document.getElementById('stat-active').textContent = s.active;
+      document.getElementById('stat-inactive').textContent = s.inactive;
+      document.getElementById('stat-depts').textContent = s.byDepartment.length;
+
+      // Department bars
+      const deptList = document.getElementById('dept-list');
+      if (s.byDepartment.length) {
+        const max = Math.max(...s.byDepartment.map(d => d.count));
+        deptList.innerHTML = s.byDepartment.map(d => `
+          <div style="margin-bottom:.8rem;">
+            <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:.3rem;">
+              <span>${d._id || 'Unknown'}</span><strong>${d.count}</strong>
+            </div>
+            <div class="progress"><div class="progress-bar green" style="width:${(d.count/max*100).toFixed(0)}%"></div></div>
+          </div>`).join('');
+      } else { deptList.innerHTML = '<div class="empty-state"><p>No data yet</p></div>'; }
+
+      // Year bars
+      const yearList = document.getElementById('year-list');
+      if (s.byYear.length) {
+        const max2 = Math.max(...s.byYear.map(y => y.count));
+        yearList.innerHTML = s.byYear.sort((a,b)=>a._id-b._id).map(y => `
+          <div style="margin-bottom:.8rem;">
+            <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:.3rem;">
+              <span>Year ${y._id}</span><strong>${y.count}</strong>
+            </div>
+            <div class="progress"><div class="progress-bar green" style="width:${(y.count/max2*100).toFixed(0)}%"></div></div>
+          </div>`).join('');
+      } else { yearList.innerHTML = '<div class="empty-state"><p>No data yet</p></div>'; }
+
+      // Recent students table
+      const tbody = document.getElementById('recent-students-body');
+      if (studentsRes.data.length) {
+        tbody.innerHTML = studentsRes.data.slice(0,5).map(st => `
+          <tr>
+            <td><strong>${st.rollNumber}</strong></td>
+            <td>${st.user?.name || '—'}</td>
+            <td>${st.department}</td>
+            <td>Year ${st.year || '—'}</td>
+            <td>${statusBadge(st.status)}</td>
+            <td>
+              <a href="admin-students.html" class="btn btn-outline btn-sm">Manage</a>
+            </td>
+          </tr>`).join('');
+      } else {
+        tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="icon">👥</div><p>No students yet. <a href="admin-students.html">Add one!</a></p></div></td></tr>';
+      }
+    } catch(e) {
+      showToast('Failed to load dashboard: ' + e.message, 'danger');
+    }
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

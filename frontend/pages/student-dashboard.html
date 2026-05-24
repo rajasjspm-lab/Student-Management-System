@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Dashboard – EduManage</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand"><h2>🎓 EduManage</h2><small>Student Portal</small></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">My Account</div>
+      <a class="nav-link active" href="student-dashboard.html"><span class="icon">🏠</span> Dashboard</a>
+      <a class="nav-link" href="student-profile.html"><span class="icon">👤</span> My Profile</a>
+      <a class="nav-link" href="student-marks.html"><span class="icon">📝</span> My Marks</a>
+      <a class="nav-link" href="student-attendance.html"><span class="icon">📅</span> My Attendance</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar" id="stu-avatar">S</div>
+        <div class="user-info"><strong id="stu-name">Student</strong><small>Student</small></div>
+      </div>
+      <button class="logout-btn" onclick="logout()">⬅ Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <div>
+        <h1>My Dashboard</h1>
+        <p style="color:var(--text-muted);font-size:.875rem;" id="stu-greeting">Welcome!</p>
+      </div>
+    </div>
+
+    <!-- Loading state -->
+    <div id="no-profile" class="card" style="text-align:center;padding:3rem;display:none;">
+      <div style="font-size:3rem;margin-bottom:1rem;">📋</div>
+      <h3>Profile Not Set Up Yet</h3>
+      <p style="color:var(--text-muted);margin-top:.5rem;">Your admin hasn't created your student profile yet. Please contact your administrator.</p>
+    </div>
+
+    <div id="dashboard-content" style="display:none;">
+      <!-- Stats -->
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon blue">🎯</div><div class="stat-body"><small>Average Score</small><strong id="d-gpa">—</strong></div></div>
+        <div class="stat-card"><div class="stat-icon green">✅</div><div class="stat-body"><small>Attendance</small><strong id="d-att">—</strong></div></div>
+        <div class="stat-card"><div class="stat-icon orange">📝</div><div class="stat-body"><small>Subjects Graded</small><strong id="d-marks">—</strong></div></div>
+        <div class="stat-card"><div class="stat-icon red">🏫</div><div class="stat-body"><small>Year / Semester</small><strong id="d-year">—</strong></div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+        <!-- Recent Marks -->
+        <div class="card">
+          <div class="card-header"><h3>Recent Marks</h3><a href="student-marks.html" class="btn btn-outline btn-sm">All</a></div>
+          <div id="recent-marks"></div>
+        </div>
+
+        <!-- Attendance Summary -->
+        <div class="card">
+          <div class="card-header"><h3>Attendance Summary</h3><a href="student-attendance.html" class="btn btn-outline btn-sm">Details</a></div>
+          <div id="att-summary"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+if (!requireAuth('student')) {}
+
+const user = getUser();
+document.getElementById('stu-name').textContent = user.name;
+document.getElementById('stu-avatar').textContent = user.name[0];
+document.getElementById('stu-greeting').textContent = `Welcome back, ${user.name}!`;
+function logout() { clearSession(); window.location.href = '../index.html'; }
+
+async function loadDashboard() {
+  try {
+    const res = await GET('/students/me');
+    const s = res.data;
+
+    document.getElementById('dashboard-content').style.display = 'block';
+    document.getElementById('d-gpa').textContent  = s.gpa > 0 ? s.gpa + ' / 100' : 'N/A';
+    document.getElementById('d-att').textContent  = s.attendancePercentage > 0 ? s.attendancePercentage + '%' : 'N/A';
+    document.getElementById('d-marks').textContent = s.marks.length;
+    document.getElementById('d-year').textContent  = `Yr ${s.year || '—'} / Sem ${s.semester || '—'}`;
+
+    // Recent marks (last 5)
+    const recentMarks = document.getElementById('recent-marks');
+    if (s.marks.length) {
+      recentMarks.innerHTML = s.marks.slice(-5).reverse().map(m => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:.6rem 0;border-bottom:1px solid var(--border);">
+          <div>
+            <strong style="font-size:.9rem;">${m.subject}</strong>
+            <span style="font-size:.75rem;color:var(--text-muted);margin-left:.5rem;">${m.examType}</span>
+          </div>
+          ${gradeBadge(m.score)}
+        </div>`).join('');
+    } else {
+      recentMarks.innerHTML = '<div class="empty-state"><div class="icon">📝</div><p>No marks recorded yet.</p></div>';
+    }
+
+    // Attendance summary
+    const attDiv = document.getElementById('att-summary');
+    const att = s.attendance || [];
+    const pct = parseFloat(s.attendancePercentage);
+    if (att.length) {
+      const present = att.filter(a=>a.status==='present').length;
+      const absent  = att.filter(a=>a.status==='absent').length;
+      const late    = att.filter(a=>a.status==='late').length;
+      const barClass = pct >= 75 ? 'green' : pct >= 60 ? 'yellow' : 'red';
+      attDiv.innerHTML = `
+        <div style="margin-bottom:1rem;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:.4rem;">
+            <span style="font-size:.875rem;">Overall Attendance</span>
+            ${attendanceBadge(pct)}
+          </div>
+          <div class="progress"><div class="progress-bar ${barClass}" style="width:${pct}%"></div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem;text-align:center;">
+          <div style="padding:.75rem;background:#f0fdf4;border-radius:8px;"><strong style="color:var(--success);">${present}</strong><br><small>Present</small></div>
+          <div style="padding:.75rem;background:#fef2f2;border-radius:8px;"><strong style="color:var(--danger);">${absent}</strong><br><small>Absent</small></div>
+          <div style="padding:.75rem;background:#fffbeb;border-radius:8px;"><strong style="color:var(--warning);">${late}</strong><br><small>Late</small></div>
+        </div>`;
+    } else {
+      attDiv.innerHTML = '<div class="empty-state"><div class="icon">📅</div><p>No attendance records yet.</p></div>';
+    }
+
+  } catch(e) {
+    if (e.message.includes('not found')) {
+      document.getElementById('no-profile').style.display = 'block';
+    } else {
+      showToast(e.message, 'danger');
+    }
+  }
+}
+
+loadDashboard();
+</script>
+</body>
+</html>
